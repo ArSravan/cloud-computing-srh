@@ -18,3 +18,19 @@ REVISION  CHANGE-CAUSE
 ## What happened when I deleted the pod
 
 A new pod with a different name was running within about four seconds. I never told Kubernetes to restart anything: the Deployment declares that one copy should exist, and when there were none, its controller created a new pod to bring the actual state back to the desired state.
+
+## Rolling update and rollback
+
+I changed the generator Deployment configuration to MODE=air and RATE="5" and applied it using kubectl apply -f k8s/generator.yaml.
+
+The rolling update completed successfully. The generator logs showed only AIR events.
+
+I checked the Deployment history and then rolled back using:
+
+```
+kubectl rollout undo deployment/generator
+```
+
+After the rollback, the logs showed both OCEAN and AIR events again, confirming that the previous configuration (MODE=both) was restored.
+
+Finally, I restored the YAML file to MODE=both and RATE="1" and applied it again so the configuration file matches the intended final state.
