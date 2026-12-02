@@ -47,6 +47,9 @@ def receive_event():
 
     # TODO (step 3): ocean events belong on Kafka, not here. Return a 400 with
     # a clear error if event["mode"] isn't "AIR".
+    if event["mode"] != "AIR":
+        return jsonify(error="only AIR events are accepted here; send OCEAN events to Kafka"), 400
+
 
     client = publisher()
     topic_path = client.topic_path(PROJECT_ID, TOPIC)
