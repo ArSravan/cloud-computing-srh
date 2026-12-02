@@ -34,3 +34,5 @@ kubectl rollout undo deployment/generator
 After the rollback, the logs showed both OCEAN and AIR events again, confirming that the previous configuration (MODE=both) was restored.
 
 Finally, I restored the YAML file to MODE=both and RATE="1" and applied it again so the configuration file matches the intended final state.
+
+We chose GKE Standard because it provides greater control over node pools, machine types, and cluster configuration. This flexibility allows us to optimize infrastructure costs and resources as the application grows. GKE Autopilot is an alternative that reduces operational overhead by automatically managing the underlying infrastructure.
