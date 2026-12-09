@@ -35,3 +35,5 @@ Sessions run 16:30–19:00 in seminar room 1.4.
 - `project/` — brief, report template, marking criteria
 - `architecture/` — reference architecture
 - `event-generator/` — the shipment event generator used from session 2
+
+**Freshness alert:** if the oldest unread air event in air-events-dataflow is older than 1 minute (target: 2 minutes), Cloud Monitoring emails me.
