@@ -10,7 +10,7 @@ until you finish it.
 """
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 # The fields every event must have before the pipeline lets it through.
 REQUIRED = ("event_id", "shipment_id", "event_type", "event_time", "location")
@@ -36,7 +36,17 @@ def parse_event(raw):
     """
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8", errors="replace")
-    return json.loads(raw)
+    try:
+        event = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(event, dict):
+        return None
+    if any(not event.get(field) for field in REQUIRED):
+        return None
+    if event["event_type"] not in KNOWN_EVENT_TYPES:
+        return None
+    return event
 
 
 def event_timestamp(event):
@@ -49,7 +59,10 @@ def event_timestamp(event):
     Beam windows by whatever this returns. Returning the time now would window
     by processing time: when the event reached you, not when the ship left.
     """
-    return datetime.now().timestamp()
+    dt = datetime.fromisoformat(event["event_time"].replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
 
 
 def dedupe_key(event):
@@ -61,7 +74,7 @@ def dedupe_key(event):
     The generator resends some events, like a carrier retrying a delivery.
     The pipeline keeps the first event it sees for each key and drops the rest.
     """
-    return event["shipment_id"]
+    return event["event_id"]
 
 
 def to_live_row(event):
