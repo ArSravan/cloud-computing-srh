@@ -17,7 +17,7 @@ REQUIRED = ("event_id", "shipment_id", "event_type", "event_time", "location")
 
 OCEAN = ["BOOKED", "GATE_IN", "LOADED", "DEPARTED", "ARRIVED", "DISCHARGED", "GATE_OUT"]
 AIR = ["BOOKED", "RECEIVED", "DEPARTED", "ARRIVED", "DELIVERED"]
-KNOWN_EVENT_TYPES = set(OCEAN) | set(AIR) | {"DELAYED"}
+KNOWN_EVENT_TYPES = set(OCEAN) | set(AIR) | {"DELAYED", "CUSTOMS_HOLD"}
 
 
 def parse_event(raw):
@@ -42,6 +42,12 @@ def parse_event(raw):
         return None
     if not isinstance(event, dict):
         return None
+        # Schema v2 (the partner feed) renamed two fields. Map them back.
+    if "occurred_at" in event and "event_time" not in event:
+        event["event_time"] = event.pop("occurred_at")
+    if "carrier_code" in event and "carrier" not in event:
+        event["carrier"] = event.pop("carrier_code")
+        
     if any(not event.get(field) for field in REQUIRED):
         return None
     if event["event_type"] not in KNOWN_EVENT_TYPES:
