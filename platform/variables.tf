@@ -1,0 +1,33 @@
+variable "project_id" {
+  description = "Your GCP project ID"
+  type        = string
+}
+
+variable "region" {
+  description = "Your region"
+  type        = string
+  default     = "europe-west3"
+}
+
+variable "dataset_id" {
+  description = "The BigQuery dataset from session 2"
+  type        = string
+  default     = "freight"
+}
+
+variable "shipper_id" {
+  description = "Your launch customer"
+  type        = string
+  default     = "SHP05"
+}
+
+variable "alert_email" {
+  description = "Where alerts go"
+  type        = string
+}
+
+variable "alert_after_minutes" {
+  description = "Alert when a message has waited this long. Below the 2-minute freshness target."
+  type        = number
+  default     = 1
+}
