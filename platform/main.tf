@@ -198,7 +198,7 @@ resource "google_bigquery_dataset_iam_member" "transfer_data_editor" {
 resource "google_service_account_iam_member" "transfer_user" {
   service_account_id = google_service_account.bigquery_transfer.name
   role               = "roles/iam.serviceAccountUser"
-  member             = "user:arsravan88@gmail.com"
+  member             = "user:${var.operator_email}"
 }
 
 resource "google_bigquery_data_transfer_config" "lane_carrier_reliability" {

@@ -22,7 +22,7 @@ From Billing -> Reports: project cloud-computing-515018, 16 Nov - 9 Dec 2026, gr
 
 The workshops set the node to 0 and drained the jobs after every session, so this is a few hours per session, not a full month.
 
-## What it would cost for a month in production
+## Old platform (Kafka + Dataflow): cost for a month in production
 
 730 hours a month, approximate list prices for europe-west3 from the Google Cloud pricing pages.
 
@@ -35,9 +35,32 @@ The workshops set the node to 0 and drained the jobs after every session, so thi
 | Cloud Monitoring | Dashboard and freshness alert | ~$2 |
 | **Total** | | **~$287** |
 
+## New platform (serverless): cost for a month in production
+
+Approximate list prices from the Google Cloud pricing pages (December 2026).
+SHP05 is small: 168 shipments in the data (see docs/metrics.md), about 10 events each.
+Measured on 10 Dec: my ops view query read 0.59 MB (20 MB billed, the minimum).
+
+| Part | How it is charged | Per month |
+|---|---|---|
+| Pub/Sub topics `ocean-events`, `air-events` | $40 per TiB, first 10 GiB free | $0 (well under 10 GiB) |
+| BigQuery subscriptions | $50 per TiB written | under $0.10 |
+| BigQuery storage (raw tables, freight tables) | first 10 GiB free | $0 |
+| Ops view queries | $6.25 per TiB, first 1 TiB free. One query every 5 minutes, all month: 8,640 x 20 MB = about 170 GB | $0 |
+| Daily reliability query | 30 runs on small tables | $0 |
+| App Engine webhook | standard environment free tier | $0 |
+| Cloud Monitoring (alert + budget) | | ~$0-2 |
+| **Total** | | **~$2-5**, rounded up for safety |
+
 ## Against the budget
 
-- Total per month against the budget: about $287 against $50, so over by about $237 (almost 6 times the budget). The budget's forecast email says the same.
-- The most expensive parts are the two that run all the time: the GKE node for Kafka (~$130) and the Dataflow worker (~$150). They keep the operations view inside the 2-minute freshness target.
-- What I'd change first: send ocean events through Pub/Sub like air, and write Pub/Sub straight into BigQuery with a BigQuery subscription instead of a Dataflow job. That removes the GKE node and the Dataflow worker, bringing the platform to roughly $5-15 a month while staying well inside 2 minutes.
-- What Vertex Auto Parts would lose: the full Kafka log, so no Kappa-style replay of the whole history, and the Dataflow transforms (parsing, dropping bad events, the raw archive), which would have to move into BigQuery SQL.
+- New platform: about $2-5 a month against $50, so inside the budget with a
+  large margin. The old platform was about $287.
+- Where the saving comes from: nothing runs all the time. The GKE node (~$130)
+  and the Dataflow worker (~$150) are gone; every remaining part is charged
+  per use.
+- What could push it up: a much bigger shipper, or the ops view queried far
+  more often, because the views read the last 30 days of raw events each time.
+  The fix would be a scheduled query that saves the cleaned data as a table.
+- To actually reach this number, the old resources from sessions 4-7 (GKE
+  cluster, Kafka disks, Dataflow job) must be deleted, not just scaled down.

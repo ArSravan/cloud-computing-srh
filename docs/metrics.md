@@ -40,12 +40,51 @@ The following four lanes do not meet the customer's reliability targets:
 
 All four underperforming lanes are served by multiple carriers. The three underperforming ocean lanes share the same six carriers, while the underperforming air lane is served by four different carriers.
 
-## Initial observations
+## Observations from the lane data.
 
-- Three of the four ocean lanes miss the 65% reliability target.
-- One of the three air lanes misses the 95% reliability target.
-- Ocean shipments have significantly higher average delays than air shipments.
-- The largest average delay is 62.3 hours on the SGSIN → BEANR lane.
-- The customer has a freshness requirement of 2 minutes and a monthly budget of $50.
+## Freshness (measured 10 Dec 2026)
 
-These metrics provide evidence for the architecture decision record (ADR).
+Query: newest event_time per mode in freight.events_clean, for SHP05, while the
+generators were running.
+
+| Mode | Seconds behind | Target | Meets target? |
+|---|---:|---:|---|
+| Ocean | 2 | 120 | Yes |
+| Air | 3 | 120 | Yes |
+
+## Cleaning (measured 10 Dec 2026)
+
+| Step | Events |
+|---|---:|
+| Raw messages received (ocean + air) | 1204 |
+| Dropped as invalid | 16 |
+| Duplicates removed | 0 |
+| Clean events | 1188 |
+
+## Reliability by carrier (table lane_carrier_reliability)
+
+The lane averages above mix good and bad carriers. The daily scheduled query
+works out the on-time % for each carrier on each SHP05 lane, using every
+sailing or flight on that lane. On time = arrived no more than 24 hours late.
+
+| Lane | Mode | Target | Carriers that meet it (on-time %) |
+|---|---|---:|---|
+| SGSIN -> BEANR | Ocean | 65% | NWL 100%, HRZ 100% |
+| NLRTM -> USHOU | Ocean | 65% | HRZ 75%, BLC 75% |
+| CNNGB -> DEHAM | Ocean | 65% | BLC 80%, KST 75% |
+| CNSHA -> ITGOA | Ocean | 65% | ATL 80%, BLC 75%, ORS 75% |
+| DXB -> FRA | Air | 95% | MER 100%, AQL 96.8%, SKY 96.8% |
+| HKG -> AMS | Air | 95% | SKY 100% |
+| ICN -> FRA | Air | 95% | MER 100%, AQL 96.8%, FAL 96.8%, SKY 96.8% |
+
+## Conclusions
+
+- Freshness: met with a wide margin (seconds against a 2-minute target).
+- Reliability: every lane has at least one carrier that meets its target. If
+  Vertex Auto Parts books those carriers, every lane can reach 65% (ocean) or
+  95% (air).
+- Weak spots: HKG -> AMS depends on one air carrier (SKY). If SKY has a bad month,
+  that lane has no backup.
+- Limit: ocean carriers have only 4 or 5 arrivals per lane, so one late ship
+  moves the percentage by 20-25 points. The daily table should be watched
+  as more arrivals come in.

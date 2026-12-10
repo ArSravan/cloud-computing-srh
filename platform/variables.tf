@@ -31,3 +31,8 @@ variable "alert_after_minutes" {
   type        = number
   default     = 1
 }
+
+variable "operator_email" {
+  description = "Your Google account. It is allowed to run the scheduled query as its service account."
+  type        = string
+}

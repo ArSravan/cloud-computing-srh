@@ -2,7 +2,7 @@
 
 - Customer: SHP05 – Vertex Auto Parts
 - Decision: Kappa Architecture
-- Status: Accepted
+- Status: Accepted (implementation changed by ADR 002)
 
 ## 1. Context
 

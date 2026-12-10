@@ -1,24 +1,19 @@
 
-flowchart TD
-    A["Ocean tracking APIs<br/>LIVE"]
-    B["Airline tracking APIs<br/>LIVE"]
-    C["Port and vessel events<br/>LIVE"]
-    D["Flight and airport events<br/>LIVE"]
-
-    A --> E["Event ingestion<br/>LIVE"]
-    B --> E
-    C --> E
-    D --> E
-
-    E --> F["Stream processing<br/>KAPPA - LIVE"]
-    F --> G["Shipment status database<br/>LIVE"]
-    G --> H["Customer tracking dashboard<br/>LIVE"]
-    G --> I["Alerts and delay notifications<br/>LIVE"]
-
-    J["Historical shipment data<br/>BATCH"]
-    K["Scheduled reconciliation<br/>BATCH"]
-    J --> K
-    K --> G
-
-    L["Performance metrics and reports<br/>BATCH"]
-    G --> L
+flowchart LR
+    subgraph live["Live path: freshness target 2 minutes"]
+        OP["Ocean carriers<br/>ocean-producer + partner-feed"] --> OT["Pub/Sub topic<br/>ocean-events"]
+        AP["Air carriers<br/>generator"] --> WH["App Engine webhook<br/>accepts AIR only"]
+        WH --> AT["Pub/Sub topic<br/>air-events"]
+        OT -- "BigQuery subscription" --> OR["ocean_events_raw"]
+        AT -- "BigQuery subscription" --> AR["air_events_raw"]
+        OR --> EC["View: events_clean<br/>parse, map v2, drop bad, dedupe"]
+        AR --> EC
+        EC --> LS["View: ops_live_status<br/>latest event per shipment"]
+    end
+    subgraph daily["Daily path: reliability targets 65% / 95%"]
+        CSV["Batch CSVs"] --> FT["freight.schedules<br/>freight.bookings"]
+        FT --> SQ["Scheduled query<br/>every day 05:00"]
+        SQ --> RL["lane_carrier_reliability<br/>on-time % per carrier per lane"]
+    end
+    OT -. "oldest message over 1 min" .-> AL["Cloud Monitoring alert<br/>email"]
+    AT -.-> AL
