@@ -4,6 +4,8 @@
 - Decision: Kappa Architecture
 - Status: Accepted (implementation changed by ADR 002)
 
+Note (11 Dec 2026): the budget was raised from $50 to $150 a month. The decision still holds; see docs/cost-estimate.md.
+
 ## 1. Context
 
 Vertex Auto Parts supplies automotive factories that operate using just-in-time production.

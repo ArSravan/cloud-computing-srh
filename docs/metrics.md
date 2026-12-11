@@ -6,7 +6,7 @@
 - Freshness: 2 minutes
 - Ocean reliability: at least 65% on time
 - Air reliability: at least 95% on time
-- Monthly budget: $50
+- Monthly budget: $150
 
 ## Delay and reliability by lane
 

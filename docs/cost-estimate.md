@@ -1,6 +1,6 @@
 # Cost estimate
 
-Launch customer: SHP05 Vertex Auto Parts (budget $50 per month)
+Launch customer: SHP05 Vertex Auto Parts (budget $150 per month since 11 Dec 2026; was $50)
 
 ## What you've spent so far
 

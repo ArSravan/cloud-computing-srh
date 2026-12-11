@@ -2,7 +2,7 @@
 
 My individual project for Cloud Computing and Data Architectures (SRH Hamburg,
 winter 2026). My launch customer is SHP05 Vertex Auto Parts:
-data no more than 2 minutes old, 65% / 95% on time per ocean / air lane, $50 a month.
+data no more than 2 minutes old, 65% / 95% on time per ocean / air lane, $150 a month.
 
 - Architecture: [docs/architecture/v1.md](docs/architecture/v1.md)
 - Decisions: [ADR 001](docs/adr/001-processing-pattern.md), [ADR 002](docs/adr/002-serverless-ingest.md)

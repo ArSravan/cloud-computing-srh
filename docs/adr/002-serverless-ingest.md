@@ -5,6 +5,8 @@ Accepted
 
 Date: 2026-12-10
 
+Note (11 Dec 2026): the budget was raised from $50 to $150 a month. The decision still holds; see docs/cost-estimate.md.
+
 ## Context
 SHP05 Vertex Auto Parts needs data no more than 2 minutes old, 65% / 95% on-time
 reliability per ocean / air lane, and a budget of $50 a month.
