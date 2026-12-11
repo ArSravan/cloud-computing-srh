@@ -36,3 +36,8 @@ variable "operator_email" {
   description = "Your Google account. It is allowed to run the scheduled query as its service account."
   type        = string
 }
+
+variable "webhook_image" {
+  description = "The webhook's container image in Artifact Registry"
+  type        = string
+}
