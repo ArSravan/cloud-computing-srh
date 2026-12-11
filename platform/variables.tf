@@ -41,3 +41,9 @@ variable "webhook_image" {
   description = "The webhook's container image in Artifact Registry"
   type        = string
 }
+
+variable "backup_retention_days" {
+  description = "How many days the nightly backup files are kept in the EU bucket"
+  type        = number
+  default     = 90
+}
