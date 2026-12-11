@@ -64,3 +64,41 @@ Measured on 10 Dec: my ops view query read 0.59 MB (20 MB billed, the minimum).
   The fix would be a scheduled query that saves the cleaned data as a table.
 - To actually reach this number, the old resources from sessions 4-7 (GKE
   cluster, Kafka disks, Dataflow job) must be deleted, not just scaled down.
+
+  ## Redesign: 25 shippers (estimate, December 2026 list prices)
+
+Assumptions: about 4x today's events in total; each shipper's ops view or API
+queried every 5 minutes, all month; each query billed at the 10 MB minimum per
+table, so 20 MB (measured: my ops view read 0.59 MB and was billed 20 MB).
+
+| Part | Shared or per shipper | Per month, all 25 | Per shipper |
+|---|---|---|---|
+| Pub/Sub topics + BigQuery subscriptions | shared | ~$1 | $0.04 |
+| Archive bucket (EU multi-region, 30 days) + its subscription | shared | ~$1 | $0.04 |
+| App Engine webhook (more air traffic) | shared | ~$5 | $0.20 |
+| Daily queries: reliability, benchmark, at-risk | shared | ~$1 | $0.04 |
+| Cloud Monitoring alerts | shared | ~$2 | $0.08 |
+| dev project (a small copy for testing) | shared | ~$5 | $0.20 |
+| Terraform state bucket, GitHub Actions | shared | ~$0 | $0 |
+| Ops view + API queries (see below) | per shipper | ~$21 | $0.84 |
+| BigQuery storage | per shipper | ~$1 | $0.04 |
+| API Gateway + Cloud Run API | per shipper | ~$5 | $0.20 |
+| SHP05 only: Cloud Scheduler + Cloud Run job + Secret Manager | per shipper | ~$0.50 | (SHP05: $0.50) |
+| **Total** | | **~$43** | **~$1.70** |
+
+The biggest line, queries: 8,640 queries a month x 20 MB = about 170 GB per
+shipper. 25 shippers = about 4.3 TB. The first 1 TB is free, so 3.3 TB x
+$6.25 per TB = about $21.
+
+### Against the budget
+
+- About $1.70 per shipper per month on average, against $50. Even if every
+  number here were 10 times too low, it would be about $17.
+- Rounded up for safety; real usage should be checked in Billing after the
+  first month.
+
+### The 26th shipper
+
+Only what it adds: its own queries (~$0.85, since the free 1 TB is already
+used up), its storage (~$0.04) and its API calls (~$0.20). **About $1.10 a
+month.** Shared parts don't grow, so each new shipper makes the average cheaper.
