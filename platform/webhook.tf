@@ -107,6 +107,15 @@ resource "google_cloud_run_v2_service" "webhook" {
     google_secret_manager_secret_iam_member.webhook_reads_key,
     google_pubsub_topic_iam_member.webhook_publishes,
   ]
+
+  lifecycle {
+    ignore_changes = [
+      labels,
+      client,
+      client_version,
+      template[0].labels
+    ]
+  }
 }
 
 # Airlines are outside Google, so anyone may call the URL; the app checks the key.

@@ -41,8 +41,9 @@ resource "google_bigquery_table" "ocean_events_raw" {
   description         = "Every ocean message as it arrived, written by a Pub/Sub BigQuery subscription"
 
   time_partitioning {
-    type  = "DAY"
-    field = "publish_time"
+    type          = "DAY"
+    field         = "publish_time"
+    expiration_ms = 7776000000 # 90 days; the raw archive keeps its own copy
   }
 
   schema = jsonencode([
@@ -75,6 +76,11 @@ resource "google_pubsub_subscription" "ocean_to_bigquery" {
     write_metadata = true
   }
 
+  dead_letter_policy {
+    dead_letter_topic     = google_pubsub_topic.dead_letters.id
+    max_delivery_attempts = 5
+  }
+
   expiration_policy {
     ttl = ""
   }
@@ -87,7 +93,7 @@ resource "google_pubsub_subscription" "ocean_to_bigquery" {
 
 # Does in SQL what Dataflow did: read the JSON, map the partner feed's renamed
 # fields, drop broken events and unknown types, keep one row per event_id.
-# Reads only the last 30 days, so a query never scans the whole history.
+# Reads only the last day, so a query never scans the whole history.
 resource "google_bigquery_table" "events_clean" {
   dataset_id          = var.dataset_id
   table_id            = "events_clean"
@@ -100,11 +106,11 @@ resource "google_bigquery_table" "events_clean" {
       WITH raw AS (
         SELECT publish_time, SAFE.PARSE_JSON(data) AS j
         FROM `${local.dataset}.ocean_events_raw`
-        WHERE publish_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 DAY)
+        WHERE publish_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)
         UNION ALL
         SELECT publish_time, data AS j
         FROM `${local.dataset}.air_events_raw`
-        WHERE publish_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 DAY)
+        WHERE publish_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)
       ),
       parsed AS (
         SELECT
@@ -158,12 +164,7 @@ resource "google_bigquery_table" "ops_live_status" {
   view {
     use_legacy_sql = false
     query          = <<-SQL
-      SELECT * EXCEPT (newest_first)
-      FROM (
-        SELECT *, ROW_NUMBER() OVER (PARTITION BY shipment_id ORDER BY event_time DESC) AS newest_first
-        FROM `${local.dataset}.${google_bigquery_table.events_clean.table_id}`
-      )
-      WHERE newest_first = 1
+      SELECT * FROM `${local.dataset}.${google_bigquery_table.shipment_status.table_id}`
     SQL
   }
 

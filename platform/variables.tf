@@ -47,3 +47,9 @@ variable "backup_retention_days" {
   type        = number
   default     = 90
 }
+
+variable "traffic_alert_enabled" {
+  description = "Email when no events arrive for 15 minutes. Turn off when the generators are not running."
+  type        = bool
+  default     = true
+}

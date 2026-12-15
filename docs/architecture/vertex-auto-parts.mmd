@@ -1,14 +1,21 @@
-
 flowchart LR
     subgraph live["Live path: freshness target 2 minutes"]
         OP["Ocean carriers<br/>ocean-producer + partner-feed"] --> OT["Pub/Sub topic<br/>ocean-events"]
-        AP["Air carriers<br/>generator"] --> WH["App Engine webhook<br/>accepts AIR only"]
+        AP["Air carriers<br/>generator"] --> WH["Cloud Run gateway<br/>API key, batches, AIR only"]
+        SM["Secret Manager<br/>webhook-key"] -.-> WH
         WH --> AT["Pub/Sub topic<br/>air-events"]
         OT -- "BigQuery subscription" --> OR["ocean_events_raw"]
         AT -- "BigQuery subscription" --> AR["air_events_raw"]
         OR --> EC["View: events_clean<br/>parse, map v2, drop bad, dedupe"]
         AR --> EC
-        EC --> LS["View: ops_live_status<br/>latest event per shipment"]
+        OT -- "Cloud Storage subscription" --> BK["Raw archive<br/>EU bucket, 90 days"]
+        AT --> BK
+        OT -. "refused 5x" .-> DL["Dead letters"]
+        AT -.-> DL
+        OT -- "BigQuery subscription" --> RC["*_events_recent<br/>hourly, 1 day"]
+        AT --> RC
+        RC -- "every minute<br/>Cloud Scheduler" --> SS["shipment_status<br/>1 row per shipment"]
+        SS --> LS2["View: ops_live_status"]
     end
     subgraph daily["Daily path: reliability targets 65% / 95%"]
         CSV["Batch CSVs"] --> FT["freight.schedules<br/>freight.bookings"]

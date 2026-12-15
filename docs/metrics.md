@@ -42,15 +42,17 @@ All four underperforming lanes are served by multiple carriers. The three underp
 
 ## Observations from the lane data.
 
-## Freshness (measured 10 Dec 2026)
+## Freshness and events lost (measured 14-15 Dec 2026, air via Cloud Run)
 
-Query: newest event_time per mode in freight.events_clean, for SHP05, while the
-generators were running.
+| Measure | Ocean | Air | Target | Met? |
+|---|---:|---:|---|---|
+| Seconds behind (newest event, both generators at 2 a second) | 1 s | 2 s | 120 s | Yes |
+| p95 end to end into BigQuery (last 30 min: 196 ocean, 286 air events) | 36 ms | 108 ms | 120 s | Yes |
+| Seconds behind on the ops view during the load test (3 readings, about a minute apart) | 4 / 5 / 6 s | 4 / 5 / 6 s | 120 s | Yes |
+| Events lost (messages in dead letters) | 0 | 0 | 0 | Yes |
 
-| Mode | Seconds behind | Target | Meets target? |
-|---|---:|---:|---|
-| Ocean | 2 | 120 | Yes |
-| Air | 3 | 120 | Yes |
+Ops view: one look processed 29.57 KB and was billed 10 MB (the BigQuery minimum),
+which matches the $2.50 a month line for one screen refreshing every minute.
 
 ## Cleaning (measured 10 Dec 2026)
 

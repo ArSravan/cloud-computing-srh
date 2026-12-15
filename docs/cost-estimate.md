@@ -35,37 +35,49 @@ The workshops set the node to 0 and drained the jobs after every session, so thi
 | Cloud Monitoring | Dashboard and freshness alert | ~$2 |
 | **Total** | | **~$287** |
 
-## New platform (serverless): cost for a month in production
+## Platform: cost for a month at 64 events a second (list price, no free tiers)
 
-Approximate list prices from the Google Cloud pricing pages (December 2026).
-SHP05 is small: 168 shipments in the data (see docs/metrics.md), about 10 events each.
-Measured on 10 Dec: my ops view query read 0.59 MB (20 MB billed, the minimum).
+The company runs after the free trial and free allowances have ended, so every
+line is at list price (December 2026). Only the Google Cloud services the
+platform uses are counted.
 
-| Part | How it is charged | Per month |
-|---|---|---|
-| Pub/Sub topics `ocean-events`, `air-events` | $40 per TiB, first 10 GiB free | $0 (well under 10 GiB) |
-| BigQuery subscriptions | $50 per TiB written | under $0.10 |
-| BigQuery storage (raw tables, freight tables) | first 10 GiB free | $0 |
-| Ops view queries | $6.25 per TiB, first 1 TiB free. One query every 5 minutes, all month: 8,640 x 20 MB = about 170 GB | $0 |
-| Daily reliability query | 30 runs on small tables | $0 |
-| App Engine webhook | standard environment free tier | $0 |
-| Cloud Monitoring (alert + budget) | | ~$0-2 |
-| **Total** | | **~$2-5**, rounded up for safety |
+Design load: 64 events a second, about
+166 million a month. Measured from the course generator: 73% ocean, 27% air,
+about 350 bytes per event. Assumed: air carriers send batches of 100; one ops
+screen refreshes every minute; up to 1 TiB of other queries a month.
 
-## Against the budget
+| Component | Service | Plan | Monthly | Annual |
+|---|---|---|---:|---:|
+| Air gateway | Cloud Run + Artifact Registry + Cloud Build | request-based, batches of 100 | $3.50 | $42.00 |
+| Messaging | Pub/Sub: 2 topics, 6 subscriptions (raw, recent, archive), dead letters | pay per use | $11.00 | $132.00 |
+| Database storage | BigQuery: raw 90 days, recent 1 day, status table | logical storage | $4.75 | $57.00 |
+| Live status refresh | BigQuery, every minute (~68 MB a run) | on-demand | $16.70 | $200.40 |
+| Ops view | BigQuery, one screen every minute (10 MB minimum a read) | on-demand | $2.50 | $30.00 |
+| Other queries | BigQuery, up to 1 TiB a month | on-demand | $6.25 | $75.00 |
+| Raw archive | Cloud Storage EU multi-region, 90 days | Standard | $4.35 | $52.20 |
+| Other storage | raw CSV bucket, Terraform state, build source | Standard | $0.10 | $1.20 |
+| Scheduler | Cloud Scheduler, 1 job | per job | $0.10 | $1.20 |
+| Security | Secret Manager (IAM: no charge exists) | pay per use | $0.15 | $1.80 |
+| Monitoring | Cloud Monitoring: 4 alerts + Logging | pay per use | $1.85 | $22.20 |
+| Cost control | Billing budget alerts at 50 / 90 / 100% | no charge exists | $0.00 | $0.00 |
+| **Total** | | | **$51.25** | **$615.00** |
 
-- New platform: about $2-5 a month against $50, so inside the budget with a
-  large margin. The old platform was about $287.
-- Where the saving comes from: nothing runs all the time. The GKE node (~$130)
-  and the Dataflow worker (~$150) are gone; every remaining part is charged
-  per use.
-- What could push it up: a much bigger shipper, or the ops view queried far
-  more often, because the views read the last 30 days of raw events each time.
-  The fix would be a scheduled query that saves the cleaned data as a table.
-- To actually reach this number, the old resources from sessions 4-7 (GKE
-  cluster, Kafka disks, Dataflow job) must be deleted, not just scaled down.
+About **$0.31 per million events**. Each extra ops screen adds about $2.50.
 
-  ## Redesign: 25 shippers (estimate, December 2026 list prices)
+## Against the budget ($150 a month)
+
+- $51.25, about a third of the budget, leaving room for about 2.5x the load
+  (most lines grow with events; the scheduler, secret and alerts don't).
+- One-time costs: none.
+- Biggest line: the minute refresh. Refreshing every 5 minutes would halve it
+  but break the 2-minute freshness target on screen, so it stays at 1 minute.
+- Not chosen: Dataflow (about $150 a month for what the refresh does for $17);
+  Cloud Run with one request per event (about $50 instead of $3.50); App
+  Engine (bills 15 idle minutes after every request).
+- The GKE cluster and Kafka disks from sessions 4-5 are workshop leftovers,
+  not part of this platform, so they are not in this estimate.
+
+## Redesign: 25 shippers (estimate, December 2026 list prices)
 
 Assumptions: about 4x today's events in total; each shipper's ops view or API
 queried every 5 minutes, all month; each query billed at the 10 MB minimum per
