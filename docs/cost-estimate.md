@@ -77,42 +77,62 @@ About **$0.31 per million events**. Each extra ops screen adds about $2.50.
 - The GKE cluster and Kafka disks from sessions 4-5 are workshop leftovers,
   not part of this platform, so they are not in this estimate.
 
-## Redesign: 25 shippers (estimate, December 2026 list prices)
+## Redesign: 25 shippers (list price, no free tiers, December 2026)
 
-Written on 11 Dec, before the paid-only rule and the 64 events a second design. It will be redone in part 2.
+Design load: 25 shippers, 4 x 64 = 256 events a second, about 664 million
+events a month, same mix and size as today (73% ocean, 27% air, about 350
+bytes). Event-driven lines are today's figures x 4. Each shipper has one ops
+screen refreshing every minute and calls the API about every 5 minutes.
 
-Assumptions: about 4x today's events in total; each shipper's ops view or API
-queried every 5 minutes, all month; each query billed at the 10 MB minimum per
-table, so 20 MB (measured: my ops view read 0.59 MB and was billed 20 MB).
+| Part | Service | Shared or per shipper | Per month |
+|---|---|---|---:|
+| Air gateway | Cloud Run + Artifact Registry + Cloud Build | shared | $14.00 |
+| Messaging | Pub/Sub, 2 topics, 6 subscriptions, dead letters | shared | $44.00 |
+| Database storage | BigQuery, raw 90 days, recent 1 day, status and daily tables | shared | $19.00 |
+| Live status refresh | BigQuery, every minute (about 270 MB a run) | shared | $67.00 |
+| Daily queries | reliability for all, benchmark, at-risk list | shared | $2.00 |
+| Other queries | BigQuery, up to 4 TiB a month (engineers, checks) | shared | $25.00 |
+| Raw archive | Cloud Storage EU multi-region, 28 days | shared | $6.00 |
+| Other storage | raw CSV bucket, Terraform state, build source | shared | $0.50 |
+| Scheduler | Cloud Scheduler, 2 jobs (refresh, ERP file) | shared | $0.20 |
+| Secrets | Secret Manager, 27 secrets (gateway, SFTP, 25 API keys) | shared | $2.00 |
+| Monitoring | Cloud Monitoring alerts + Logging | shared | $5.00 |
+| Staging project | a small copy for testing (ADR 008) | shared | $15.00 |
+| Pipeline | Cloud Build, about 300 build minutes | shared | $2.00 |
+| API front door | load balancer $18.25 + Cloud Armor $7.25 (ADR 009) | shared | $25.50 |
+| API service | Cloud Run | shared | $3.00 |
+| **Shared subtotal** | | | **$230.20** |
+| Ops view | BigQuery, 1 screen every minute, 10 MB minimum a read | per shipper: $2.50 | $62.50 |
+| API queries | BigQuery, about 8,640 calls, 10 MB minimum each | per shipper: $0.55 | $13.75 |
+| **Per-shipper subtotal (25 x $3.05)** | | | **$76.25** |
+| ERP file | Cloud Run job + Cloud NAT + fixed IP + file bucket (ADR 005) | SHP05 only | $5.20 |
+| **Total** | | | **$311.65** |
 
-| Part | Shared or per shipper | Per month, all 25 | Per shipper |
-|---|---|---|---|
-| Pub/Sub topics + BigQuery subscriptions | shared | ~$1 | $0.04 |
-| Archive bucket (EU multi-region, 30 days) + its subscription | shared | ~$1 | $0.04 |
-| App Engine webhook (more air traffic) | shared | ~$5 | $0.20 |
-| Daily queries: reliability, benchmark, at-risk | shared | ~$1 | $0.04 |
-| Cloud Monitoring alerts | shared | ~$2 | $0.08 |
-| dev project (a small copy for testing) | shared | ~$5 | $0.20 |
-| Terraform state bucket, GitHub Actions | shared | ~$0 | $0 |
-| Ops view + API queries (see below) | per shipper | ~$21 | $0.84 |
-| BigQuery storage | per shipper | ~$1 | $0.04 |
-| API Gateway + Cloud Run API | per shipper | ~$5 | $0.20 |
-| SHP05 only: Cloud Scheduler + Cloud Run job + Secret Manager | per shipper | ~$0.50 | (SHP05: $0.50) |
-| **Total** | | **~$43** | **~$1.70** |
+About $3,740 a year.
 
-The biggest line, queries: 8,640 queries a month x 20 MB = about 170 GB per
-shipper. 25 shippers = about 4.3 TB. The first 1 TB is free, so 3.3 TB x
-$6.25 per TB = about $21.
+### Against the budget ($75 per shipper on average)
 
-### Against the budget
-
-- About $1.70 per shipper per month on average, against $50. Even if every
-  number here were 10 times too low, it would be about $17.
-- Rounded up for safety; real usage should be checked in Billing after the
-  first month.
+- **Average per shipper: $311.65 / 25 = $12.47**, about 17% of $75.
+- SHP05 itself: its share of the shared parts ($9.21) + its own ($3.05) + the
+  ERP file ($5.20) = **$17.46**.
+- Biggest line: the minute refresh ($67). It keeps the 2-minute freshness
+  target, so it stays. If the bill had to drop, the first cut would be the
+  staging project's running time, then the API limit.
+- Not chosen: BigQuery managed disaster recovery (Enterprise Plus, more than
+  the whole budget); Apigee for the API (far over budget); one project per
+  shipper (25 copies of every fixed cost).
 
 ### The 26th shipper
 
-Only what it adds: its own queries (~$0.85, since the free 1 TB is already
-used up), its storage (~$0.04) and its API calls (~$0.20). **About $1.10 a
-month.** Shared parts don't grow, so each new shipper makes the average cheaper.
+Shared parts that don't grow (front door, staging, pipeline, monitoring) stay
+the same. The 26th shipper adds:
+
+| What it adds | Per month |
+|---|---:|
+| Its share of event-driven parts (gateway, Pub/Sub, storage, refresh, archive: $150 / 25) | $6.00 |
+| Its ops screen and API queries | $3.05 |
+| Its API key secret | $0.06 |
+| **Total** | **about $9.10** |
+
+The average drops to about $12.34 per shipper, because the fixed shared parts
+are split 26 ways.

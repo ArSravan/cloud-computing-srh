@@ -1,48 +1,56 @@
-# ADR 003: Shared tables with row-level security for 25 shippers
+# ADR 003: Shared tables with row access policies for 25 shippers
 
 ## Status
 Accepted
 
-Date: 2026-12-11
+Date: 2026-12-15
 
 ## Context
-The platform grows from 1 to 25 shippers with about 4x the events. No shipper
-may see another's data, a leaving shipper's data must be deleted within 30 days,
-and adding a shipper must be routine. The budget is now $50 per shipper on
-average. Today every table holds SHP05 only, and the queries filter on SHP05.
+The platform grows from 1 to 25 shippers and about 4x the events (256 a
+second). No shipper may see another's data. A leaving shipper's data must be
+deleted within 30 days, wherever it is, including the raw archive. Adding a
+shipper must be routine. The budget is $75 per shipper on average.
+
+Today every event already carries shipper_id, and shipment_status already has
+shipper_id as a column (clustered on it). The raw tables keep each message as
+JSON text, and the archive files mix all shippers.
 
 ## Options considered
-1. **One project per shipper:** strongest separation, but 25 copies of every
-   topic, table, alert and pipeline to run, and onboarding means a new project.
-2. **One dataset per shipper:** separate tables, but the Pub/Sub messages
-   arrive mixed, so something must split them (a pipeline again), and every
-   view and query exists 25 times.
-3. **Shared tables, with a row access policy per shipper:** one set of topics,
-   tables and views. BigQuery shows each shipper's users only the rows with
-   their shipper_id, including through views.
+1. **One project per shipper:** strongest separation and easy deletion (delete
+   the project), but 25 copies of every topic, table, alert and pipeline, and
+   onboarding means building a new project.
+2. **One dataset per shipper:** separate tables, but messages arrive mixed, so
+   something must split them (a pipeline again), and every query exists 25 times.
+3. **Shared tables, with a row access policy per shipper** on the tables
+   shippers read. One set of topics and tables; BigQuery shows each shipper
+   only its own rows, also through views.
 
 ## Decision
-We chose **option 3**. It keeps the serverless design from ADR 002 unchanged,
-and the separation is enforced by BigQuery, not by our own query code.
+We chose **option 3**.
 
-- Terraform holds a list `shippers`. Each entry creates one row access policy
-  per raw table and one group of users. Onboarding = one line in a pull request,
-  about an hour including review.
-- Offboarding: a script runs `DELETE ... WHERE shipper_id = '<id>'` on each raw
-  table. BigQuery keeps deleted rows for at most 14 days (time travel plus
-  fail-safe), so they are gone within 30. The archive bucket deletes files
-  after 30 days by itself.
+- Shippers read only four tables, each with a plain shipper_id column:
+  shipment_status, lane_carrier_reliability, lane_benchmark, at_risk_ocean.
+  Each has one row access policy per shipper (`shipper_id = 'SHPxx'`, granted
+  to that shipper's Google group) and one for our ops team (`TRUE`).
+  Raw, recent and archive data is never shared with shippers.
+- Terraform holds a list `shippers`. Each entry creates the group's policies,
+  its API key secret (ADR 009) and its reliability rows. Onboarding = one line
+  in a pull request: about 1 hour including review and the pipeline run.
+- Offboarding within 30 days, everywhere:
+  - BigQuery: a script runs `DELETE ... WHERE shipper_id = 'SHPxx'` on every
+    table (on the JSON field in raw tables). Dataset time travel is set to
+    2 days (the minimum), plus 7 days fail-safe: gone for good within 9 days.
+  - Archive bucket: files delete themselves after 28 days (was 90).
+  - Dead letters 7 days, recent tables 1 day: they expire by themselves.
+  - The script writes a log line per table, kept as proof of deletion.
 
 ## Consequences
-- **Cost:** almost nothing extra; policies are free. Shared costs are split
-  25 ways (see docs/cost-estimate.md).
-- **Freshness:** unchanged; the policies don't slow the 2-minute path.
-- **Complexity:** one policy per shipper per table to keep correct. A test in
-  the pipeline checks that a test shipper sees none of another's rows.
-  Today shipper_id sits inside each message's JSON. A policy works most simply
-  on a plain column, so the BigQuery subscriptions will also write shipper_id
-  into its own column (to be tested in dev first).
+- **Cost:** row access policies cost nothing. One offboarding DELETE scans the
+  raw tables (about 700 GB at 90 days): about $4.50 each time.
+- **Freshness:** unchanged; the policies don't slow the minute refresh.
+- **Complexity:** a test in the pipeline logs in as a test shipper and checks
+  it sees none of another shipper's rows.
 - **What gets harder:**
-  - A mistake in the shipper list could expose data, so changes to it need review.
-  - A shipper that wants its own encryption key or region can't have one
-    in shared tables; that shipper would need option 1.
+  - Only the last 28 days can be replayed from the archive (was 90).
+  - A mistake in the shipper list could expose data, so it needs review.
+  - A shipper that wants its own encryption key or region needs option 1.

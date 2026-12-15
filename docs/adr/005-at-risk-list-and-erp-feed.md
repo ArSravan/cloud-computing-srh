@@ -3,41 +3,45 @@
 ## Status
 Accepted
 
-Date: 2026-12-11
+Date: 2026-12-15 (replaces the version of 2026-12-11)
 
 ## Context
 Vertex wants (1) every day, the ocean shipments at risk of arriving late, each
-with air lanes that could replace it, and (2) every night, a file of every open
-shipment's status in its ERP format, delivered to its SFTP server, with a
-month's notice of format changes.
+with air lanes that could replace it, combining ocean and air data, and
+(2) every night, a file of every open shipment's status in its ERP format,
+delivered to its SFTP server, with a month's notice of format changes.
 
 ## Options considered
-1. **At-risk list in Spark or Dataflow:** powerful, but brings back an
-   always-on or per-run cluster for a small daily job.
-2. **At-risk list as a daily BigQuery scheduled query:** ocean and air are
-   already in events_clean, so one SQL query can join them.
-3. **ERP file from a VM running cron:** simple, but a VM runs (and costs) all day
+1. **At-risk list in Dataflow or Spark:** powerful, but brings back a cluster
+   for one small daily job.
+2. **At-risk list as a daily BigQuery scheduled query:** ocean and air status
+   are already in one table, shipment_status, so one query can combine them.
+3. **ERP file from a VM running cron:** simple, but runs and costs all day
    and must be patched.
-4. **ERP file from Cloud Scheduler + a Cloud Run job:** runs a few seconds a
-   night, costs nothing in between.
+4. **ERP file from a Cloud Run job started by Cloud Scheduler:** runs about a
+   minute a night, costs nothing in between.
 
 ## Decision
 We chose **options 2 and 4**.
 
-At-risk rule: an open ocean shipment is at risk if its latest event is DELAYED
-or CUSTOMS_HOLD, or its carrier is below 65% on time on its lane. Replacement
-air lanes come from a small table port_airport_map (for example DEHAM -> FRA,
-BEANR -> AMS), keeping only air carriers at 95% or more.
+At-risk list (daily at 06:00, table at_risk_ocean): an open ocean shipment is
+at risk if its latest event is DELAYED or CUSTOMS_HOLD, or delay_hours > 0,
+or its carrier is below 65% on time on that lane. Each row lists replacement
+air lanes from a small table port_airport_map (BEANR -> AMS, DEHAM -> FRA,
+ITGOA -> FRA), keeping only air carriers at 95% or more. Shipments to Houston
+are listed with "no air lane" until Vertex names one.
 
-ERP file: the Cloud Run job reads ops_live_status for SHP05's open shipments,
-writes the file in Vertex's format, keeps a copy in Cloud Storage, and sends
-it by SFTP. The password is in Secret Manager. The format lives in one file in
-the repo, so a change is a pull request tested in dev within the month's notice.
+ERP file (nightly at 01:00): the Cloud Run job reads Vertex's open shipments
+from shipment_status, writes the file using the format in
+services/erp-export/format.yaml, keeps a copy in Cloud Storage for 30 days,
+and sends it by SFTP with a key from Secret Manager. It leaves through Cloud
+NAT with one fixed IP address, so Vertex can allow it. A format change is a
+pull request to format.yaml, tested in staging within the month's notice.
 
 ## Consequences
-- **Cost:** a few cents a month: one small query a day, one short job a night.
-- **Freshness:** the list is daily and the file nightly, which is what Vertex asked for.
-- **Complexity:** one small program (the job) to maintain, plus the port-to-airport table.
-- **What gets harder:** USHOU (Houston) has no SHP05 air lane, so shipments
-  there get no replacement until Vertex names one. If Vertex's SFTP server is
-  down, the job retries and then alerts on-call.
+- **Cost:** about $5.20 a month, almost all the fixed IP and Cloud NAT.
+- **Freshness:** the list is daily and the file nightly, which is what Vertex
+  asked for.
+- **Complexity:** one small program (the job) and the port-to-airport table.
+- **What gets harder:** if Vertex's SFTP server is down, the job retries
+  3 times and then alerts on call; Vertex gets the file late that day.
