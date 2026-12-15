@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+Date: 2026-12-14
+
 ## Context
 Design load: 64 events a second (about 166 million a month). The ops view
 `ops_live_status` read 30 days of raw events on every look: about 70 GB, so a
@@ -24,7 +26,9 @@ Option 4. Terraform: `platform/live_status.tf`.
 
 ## Consequences
 - About $17 a month for the refresh and $2.50 per ops screen.
-- On screen, data is at most about 60-90 seconds old (measured in the load test).
+- On screen, data is at most about 60-90 seconds old by design (one refresh a
+  minute); measured 4-6 seconds during the load test. 45 refreshes ran in
+  44 minutes, none missed, about 27 MB billed each.
 - A second BigQuery subscription per topic (about $2.60 a month) feeds the
   recent tables; they keep 1 day, the raw tables 90 days.
 - If a refresh fails, the next one a minute later catches up, because each run

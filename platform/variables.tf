@@ -43,7 +43,7 @@ variable "webhook_image" {
 }
 
 variable "backup_retention_days" {
-  description = "How many days the nightly backup files are kept in the EU bucket"
+  description = "How many days the raw archive files are kept in the EU bucket"
   type        = number
   default     = 90
 }

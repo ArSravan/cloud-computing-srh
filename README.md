@@ -6,7 +6,8 @@ winter 2026). My launch customer is SHP05 Vertex Auto Parts:
 data no more than 2 minutes old, 65% / 95% on time per ocean / air lane, $150 a month.
 
 - Architecture: [docs/architecture/v1.md](docs/architecture/v1.md)
-- Decisions: [ADR 001](docs/adr/001-processing-pattern.md), [ADR 002](docs/adr/002-serverless-ingest.md), [ADR 006](docs/adr/006-cloud-run-webhook-and-backup.md)
+- Decisions: [ADR 001](docs/adr/001-processing-pattern.md), [ADR 002](docs/adr/002-serverless-ingest.md), [ADR 006](docs/adr/006-webhook-on-cloud-run.md), [ADR 007](docs/adr/007-status-table-refreshed-every-minute.md)
+- Redesign for 25 shippers: [impact](docs/redesign/impact.md), [v2 architecture](docs/architecture/v2.md), [migration plan](docs/redesign/migration-plan.md), ADRs [003](docs/adr/003-multi-tenancy.md), [004](docs/adr/004-availability.md), [005](docs/adr/005-at-risk-list-and-erp-feed.md)
 - Results: [docs/metrics.md](docs/metrics.md) · Cost: [docs/cost-estimate.md](docs/cost-estimate.md)
 - Terraform for the live and daily paths: [platform/](platform)
 
@@ -37,46 +38,61 @@ workshop Terraform; step 4 is this platform. Each folder needs its own
    terraform init && terraform apply
    ```
 
-4. **This platform and Cloud Run webhook** (topic `ocean-events`,
-   `ocean_events_raw`, views `events_clean` and `ops_live_status`, daily
-   reliability query, alert, backup bucket and webhook):
+4. **This platform** (ocean topic and raw table, Cloud Run gateway with its key,
+   raw archive, dead letters, recent tables, `shipment_status` refreshed every
+   minute, views, daily reliability query and check, alerts):
 
-   First create the Terraform state bucket as described in step 2 of this guide.
+   a. Create a versioned bucket for the Terraform state, then put its name in
+      `platform/versions.tf` (`backend "gcs"`):
 
-   Initialize Terraform and create the Artifact Registry repository and
-   webhook secret:
+   ```bash
+   PROJECT_ID=$(gcloud config get-value project)
+   gcloud storage buckets create gs://$PROJECT_ID-tfstate --location=europe-west3 \
+     --uniform-bucket-level-access
+   gcloud storage buckets update gs://$PROJECT_ID-tfstate --versioning
+   ```
+
+   b. Create the image repository and the secret first, then add a key:
 
    ```bash
    cd platform
    terraform init
-   terraform apply -target=google_artifact_registry_repository.webhook \
+   terraform apply -target=google_artifact_registry_repository.services \
      -target=google_secret_manager_secret.webhook_key
+   openssl rand -hex 24 | tr -d '\n' | gcloud secrets versions add webhook-key --data-file=-
    ```
 
-   Add a webhook key to Secret Manager:
+   c. Build the gateway image with Cloud Build (Cloud Shell refuses `docker push`),
+      and set the same tag as `webhook_image` in `terraform.tfvars`:
 
    ```bash
-   KEY=$(openssl rand -hex 32)
-   printf '%s' "$KEY" | gcloud secrets versions add webhook-key --data-file=-
-   ```
-
-   Build and push the Cloud Run webhook image. Cloud Shell refuses direct
-   `docker push`, so use Cloud Build:
-
-   ```bash
-   PROJECT_ID=$(gcloud config get-value project)
+   cd ..
    gcloud builds submit services/webhook --region europe-west3 \
-     --tag europe-west3-docker.pkg.dev/$PROJECT_ID/services/air-webhook:v1
+     --tag europe-west3-docker.pkg.dev/$PROJECT_ID/services/air-webhook:v2
    ```
 
-   Finally, apply the complete Terraform configuration:
+   d. Apply everything, then the two settings on air resources that belong to the
+      session 6 Terraform:
 
    ```bash
+   cd platform
    terraform apply
+   gcloud pubsub subscriptions update air-events-to-bigquery \
+     --dead-letter-topic=events-dead-letter --max-delivery-attempts=5
+   bq update --time_partitioning_expiration 7776000 freight.air_events_raw
    ```
+
+   e. In the console: **Billing > Budgets & alerts**, a $150 budget with alerts at
+      50, 90 and 100%. In BigQuery > Scheduled queries, open
+      "SHP05 lane and carrier reliability" and click **Run transfer now** once.
+
+   The minute refresh (`refresh-shipment-status`) runs all the time. When no events
+   are sent, pause it: `gcloud scheduler jobs pause refresh-shipment-status --location europe-west3`
+   (`resume` to start it again).
 
 5. **Send events** (each generator in its own Cloud Shell tab, from
-   `event-generator/`, after `pip install -r requirements-sinks.txt`):
+   `event-generator/`, after `pip install -r requirements-sinks.txt` in a virtual
+   environment; activate it in every new tab, e.g. `source ~/gen/bin/activate`):
 
    ```bash
    PROJECT_ID=$(gcloud config get-value project)
@@ -88,7 +104,7 @@ workshop Terraform; step 4 is this platform. Each folder needs its own
      --pubsub-topic projects/$PROJECT_ID/topics/ocean-events \
      --rate 1 --count 600 --schema v2 --late 0.05 --duplicates 0.05
 
-   URL=$(terraform -chdir=platform output -raw webhook_url)
+   URL=$(terraform -chdir=../platform output -raw webhook_url)
    KEY=$(gcloud secrets versions access latest --secret=webhook-key)
 
    python3 -m generator stream --mode air --sink http \
@@ -97,6 +113,7 @@ workshop Terraform; step 4 is this platform. Each folder needs its own
    ```
 
 6. **Check:** `SELECT * FROM freight.ops_live_status LIMIT 10` returns rows.
+   - "A batch works too: post a JSON list of up to 500 events; the answer is `{"accepted": n}`."
 
 ## Teardown
 
@@ -104,7 +121,13 @@ The platform costs almost nothing when idle, but to remove it completely:
 
 1. Stop the generators (Ctrl+C in each tab).
 
-2. Run `terraform destroy` in `platform/`. This removes the Cloud Run webhook,
+2. Remove the dead letter from air-events-to-bigquery first (gcloud pubsub subscriptions update air-events-to-bigquery --clear-dead-letter-policy), because its dead-letter topic is deleted in point 2.
+
+   ```bash
+   gcloud pubsub subscriptions update air-events-to-bigquery --clear-dead-letter-policy
+   ```
+
+3. Run `terraform destroy` in `platform/`. This removes the Cloud Run webhook,
    the secret, the backup bucket, the ocean topic, the raw ocean table and its
    data, the views, the scheduled query and the alert.
 
@@ -123,55 +146,12 @@ The platform costs almost nothing when idle, but to remove it completely:
 
    The Terraform state bucket stays. Delete it manually as the last step.
 
-3. Run `terraform destroy` in
+4. Run `terraform destroy` in
    `sessions/06-pub-sub-and-app-engine/starter`, then in
    `sessions/02-storing-data-in-the-cloud/starter`.
 
-4. App Engine is disabled (Settings → Disable application); apps cannot be deleted.
+5. App Engine is disabled (Settings → Disable application); apps cannot be deleted.
 
-**Freshness alert:** if the oldest unwritten message on `ocean-events-to-bigquery`
-or `air-events-to-bigquery` is older than 1 minute (target: 2 minutes), Cloud
-Monitoring emails me.
+**Alerts:** Cloud Monitoring emails me when a message waits over 1 minute, when no events arrive for 15 minutes, when a message reaches the dead letters, and when a lane has no carrier meeting its target.
 
 ---
-
-# Cloud Computing and Data Architectures — SRH Hamburg, Winter 2026
-
-Over five weeks you build a freight-analytics data platform on Google Cloud, layer by layer, then redesign it and defend it at an architecture board.
-
-Sessions run 16:30–19:00 in seminar room 1.4.
-
-## Start here
-
-1. Read the [course overview](COURSE_OVERVIEW.md)
-2. [Set up Google Cloud](setup/gcp.md)
-3. [Set up Databricks Free Edition](setup/databricks.md)
-4. Fork this repo in session 3: your fork holds your own project, and it's what you hand in.
-
-## Schedule
-
-| # | Date | Session |
-|---|---|---|
-| 01 | 2026-11-16 | [Cloud architecture and GCP fundamentals](sessions/01-cloud-architecture-and-gcp-fundamentals) |
-| 02 | 2026-11-18 | [Storing data in the cloud](sessions/02-storing-data-in-the-cloud) |
-| 03 | 2026-11-20 | [Batch, streams and architecture patterns](sessions/03-batch-streams-and-architecture-patterns) |
-| 04 | 2026-11-23 | [Docker and Kubernetes on GKE](sessions/04-docker-and-kubernetes-on-gke) |
-| 05 | 2026-11-25 | [Kafka on GKE](sessions/05-kafka-on-gke) |
-| 06 | 2026-11-30 | [Pub/Sub and App Engine](sessions/06-pub-sub-and-app-engine) |
-| 07 | 2026-12-02 | [Dataflow](sessions/07-dataflow) |
-| 08 | 2026-12-03 | [Spark on Dataproc](sessions/08-spark-on-dataproc) |
-| 09 | 2026-12-04 | [Databricks](sessions/09-databricks) |
-| 10 | 2026-12-09 | [Production readiness and project lab](sessions/10-production-readiness-and-project-lab) |
-| 11 | 2026-12-10 | [Evolution brief](sessions/11-evolution-brief) |
-| 12 | 2026-12-11 | [Redesign lab](sessions/12-redesign-lab) |
-| 13 | 2026-12-14 | [Architecture board: shippers 1-3](sessions/13-architecture-board-shippers-1-3) |
-| 14 | 2026-12-16 | [Architecture board: shippers 4-6](sessions/14-architecture-board-shippers-4-6) |
-| 15 | 2026-12-18 | [Architecture board: shipper 7, then recap and AI foundations](sessions/15-recap-and-ai-foundations) |
-
-## Repo layout
-
-- `setup/` — account setup guides
-- `sessions/` — one folder per session: slides, workshop, starter code, notes
-- `project/` — brief, report template, marking criteria
-- `architecture/` — reference architecture
-- `event-generator/` — the shipment event generator used from session 2

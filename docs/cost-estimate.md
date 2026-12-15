@@ -29,11 +29,11 @@ The workshops set the node to 0 and drained the jobs after every session, so thi
 | Part of your platform | What runs | Per month |
 |---|---|---|
 | Kafka + producers on GKE | 1 x e2-standard-4 node, 24/7 (about $0.17/h), plus disks | ~$130 |
-| GKE cluster fee | 1 zonal cluster | $0 (free tier) |
+| GKE cluster fee | 1 zonal cluster | ~$73 (list price; the free tier no longer counts)|
 | Dataflow live pipeline | 1 x e2-standard-2 streaming worker, 24/7, plus Streaming Engine | ~$150 |
 | Pub/Sub, BigQuery, Cloud Storage | Air events, freight tables, raw archive | ~$5 |
 | Cloud Monitoring | Dashboard and freshness alert | ~$2 |
-| **Total** | | **~$287** |
+| **Total** | | **~$360** |
 
 ## Platform: cost for a month at 64 events a second (list price, no free tiers)
 
@@ -78,6 +78,8 @@ About **$0.31 per million events**. Each extra ops screen adds about $2.50.
   not part of this platform, so they are not in this estimate.
 
 ## Redesign: 25 shippers (estimate, December 2026 list prices)
+
+Written on 11 Dec, before the paid-only rule and the 64 events a second design. It will be redone in part 2.
 
 Assumptions: about 4x today's events in total; each shipper's ops view or API
 queried every 5 minutes, all month; each query billed at the 10 MB minimum per

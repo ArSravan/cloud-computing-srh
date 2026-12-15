@@ -40,9 +40,7 @@ The following four lanes do not meet the customer's reliability targets:
 
 All four underperforming lanes are served by multiple carriers. The three underperforming ocean lanes share the same six carriers, while the underperforming air lane is served by four different carriers.
 
-## Observations from the lane data.
-
-## Freshness and events lost (measured 14-15 Dec 2026, air via Cloud Run)
+## Freshness and events lost
 
 | Measure | Ocean | Air | Target | Met? |
 |---|---:|---:|---|---|
@@ -54,14 +52,21 @@ All four underperforming lanes are served by multiple carriers. The three underp
 Ops view: one look processed 29.57 KB and was billed 10 MB (the BigQuery minimum),
 which matches the $2.50 a month line for one screen refreshing every minute.
 
-## Cleaning (measured 10 Dec 2026)
+Load test: 47 ocean + 17 air events a second for 10 minutes.
 
-| Step | Events |
-|---|---:|
-| Raw messages received (ocean + air) | 1204 |
-| Dropped as invalid | 16 |
-| Duplicates removed | 0 |
-| Clean events | 1188 |
+## Cleaning (measured 15 Dec 2026, all raw messages kept so far)
+
+| Step | Ocean | Air | Total |
+|---|---:|---:|---:|
+| Raw messages received | 32,468 | 16,128 | 48,596 |
+| Without an event_id (dropped) | 0 | 1 | 1 |
+| Duplicates (same event_id sent again, removed) | 27 | 278 | 305 |
+| Distinct events | 32,441 | 15,849 | 48,290 |
+
+Duplicates come from the generator's `--duplicates 0.05` option and from
+Pub/Sub's at-least-once delivery. `events_clean` keeps the first copy of each
+event_id. The 10 Dec table showed 0 duplicates because it counted after the
+de-duplication; this count is taken from the raw tables.
 
 ## Reliability by carrier (table lane_carrier_reliability)
 

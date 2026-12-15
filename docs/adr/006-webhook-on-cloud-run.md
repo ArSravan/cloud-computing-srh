@@ -3,6 +3,8 @@
 ## Status
 Accepted
 
+Date: 2026-12-11
+
 ## Context
 The company runs on paid plans only: no free tier, trial or allowance.
 App Engine standard bills an instance for 15 minutes of idle time after each
