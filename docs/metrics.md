@@ -52,7 +52,7 @@ All four underperforming lanes are served by multiple carriers. The three underp
 Ops view: one look processed 29.57 KB and was billed 10 MB (the BigQuery minimum),
 which matches the $2.50 a month line for one screen refreshing every minute.
 
-Load test: 47 ocean + 17 air events a second for 10 minutes.
+Load test (15 Dec 2026): 28,200 ocean events at 45.4 a second and 10,203 air events at 6.3 a second, about 52 a second together. The course generator sends one HTTP request at a time, so air could not go faster.
 
 ## Cleaning (measured 15 Dec 2026, all raw messages kept so far)
 

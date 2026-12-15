@@ -1,7 +1,7 @@
 # ADR 008: Staging project, Cloud Build pipeline and an on-call runbook
 
 ## Status
-Accepted
+Proposed
 
 Date: 2026-12-15
 

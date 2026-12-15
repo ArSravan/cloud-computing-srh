@@ -1,7 +1,7 @@
 # ADR 004: Multi-zone managed services, plus a live EU multi-region archive
 
 ## Status
-Accepted
+Proposed
 
 Date: 2026-12-15 (replaces the version of 2026-12-11)
 

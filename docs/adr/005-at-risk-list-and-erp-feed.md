@@ -1,7 +1,7 @@
 # ADR 005: Daily at-risk list in SQL, nightly ERP file from a Cloud Run job
 
 ## Status
-Accepted
+Proposed
 
 Date: 2026-12-15 (replaces the version of 2026-12-11)
 

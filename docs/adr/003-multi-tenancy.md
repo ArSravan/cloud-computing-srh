@@ -1,7 +1,7 @@
 # ADR 003: Shared tables with row access policies for 25 shippers
 
 ## Status
-Accepted
+Proposed
 
 Date: 2026-12-15
 

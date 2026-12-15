@@ -1,7 +1,7 @@
 # ADR 010: Daily benchmark, shown only on lanes with 5 or more shippers
 
 ## Status
-Accepted
+Proposed
 
 Date: 2026-12-15
 

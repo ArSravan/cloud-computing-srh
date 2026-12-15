@@ -7,7 +7,7 @@ data no more than 2 minutes old, 65% / 95% on time per ocean / air lane, $150 a 
 
 - Architecture: [docs/architecture/v1.md](docs/architecture/v1.md)
 - Decisions: [ADR 001](docs/adr/001-processing-pattern.md), [ADR 002](docs/adr/002-serverless-ingest.md), [ADR 006](docs/adr/006-webhook-on-cloud-run.md), [ADR 007](docs/adr/007-status-table-refreshed-every-minute.md)
-- Redesign for 25 shippers: [impact](docs/redesign/impact.md), [v2 architecture](docs/architecture/v2.md), [migration plan](docs/redesign/migration-plan.md), ADRs [003](docs/adr/003-multi-tenancy.md), [004](docs/adr/004-availability.md), [005](docs/adr/005-at-risk-list-and-erp-feed.md)
+- Redesign for 25 shippers: [impact](docs/redesign/impact.md), [v2 architecture](docs/architecture/v2.md), [migration plan](docs/redesign/migration-plan.md), ADRs [003](docs/adr/003-multi-tenancy.md), [004](docs/adr/004-availability.md), [005](docs/adr/005-at-risk-list-and-erp-feed.md), [008](docs/adr/008-environments-and-pipeline.md), [009](docs/adr/009-shipper-api.md), [010](docs/adr/010-market-benchmark.md)
 - Results: [docs/metrics.md](docs/metrics.md) · Cost: [docs/cost-estimate.md](docs/cost-estimate.md)
 - Terraform for the live and daily paths: [platform/](platform)
 
@@ -113,7 +113,7 @@ workshop Terraform; step 4 is this platform. Each folder needs its own
    ```
 
 6. **Check:** `SELECT * FROM freight.ops_live_status LIMIT 10` returns rows.
-   - "A batch works too: post a JSON list of up to 500 events; the answer is `{"accepted": n}`."
+   A batch works too: post a JSON list of up to 500 events; the answer is `{"accepted": n}`.
 
 ## Teardown
 
@@ -121,7 +121,7 @@ The platform costs almost nothing when idle, but to remove it completely:
 
 1. Stop the generators (Ctrl+C in each tab).
 
-2. Remove the dead letter from air-events-to-bigquery first (gcloud pubsub subscriptions update air-events-to-bigquery --clear-dead-letter-policy), because its dead-letter topic is deleted in point 2.
+2. Remove the dead letter from air-events-to-bigquery first, because its dead-letter topic is deleted in point 3:
 
    ```bash
    gcloud pubsub subscriptions update air-events-to-bigquery --clear-dead-letter-policy
@@ -154,4 +154,3 @@ The platform costs almost nothing when idle, but to remove it completely:
 
 **Alerts:** Cloud Monitoring emails me when a message waits over 1 minute, when no events arrive for 15 minutes, when a message reaches the dead letters, and when a lane has no carrier meeting its target.
 
----

@@ -1,7 +1,7 @@
 # ADR 009: Shipper API on Cloud Run with a limit per key at Cloud Armor
 
 ## Status
-Accepted
+Proposed
 
 Date: 2026-12-15
 

@@ -7,6 +7,8 @@ Date: 2026-12-10
 
 Note (11 Dec 2026): the budget was raised from $50 to $150 a month. The decision still holds; see docs/cost-estimate.md.
 
+Note (15 Dec 2026): at list price with no free tiers and the design load of 64 events a second, the platform costs about $51 a month (docs/cost-estimate.md). The ops view now reads a table refreshed every minute instead of cleaning raw events on every look (ADR 007).
+
 ## Context
 SHP05 Vertex Auto Parts needs data no more than 2 minutes old, 65% / 95% on-time
 reliability per ocean / air lane, and a budget of $50 a month.
